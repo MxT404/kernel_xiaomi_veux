@@ -33,6 +33,8 @@
 #define DRM_PANEL_EVENT_BLANK		0x01
 /* A hardware display blank early change occurred */
 #define DRM_PANEL_EARLY_EVENT_BLANK	0x02
+/* The panel entered or exited its hardware low-power mode. */
+#define DRM_PANEL_EVENT_LOW_POWER	0x03
 
 enum {
 	/* panel: power on */

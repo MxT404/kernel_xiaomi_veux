@@ -1264,6 +1264,8 @@ int dsi_display_set_power(struct drm_connector *connector,
 		int power_mode, void *disp)
 {
 	struct dsi_display *display = disp;
+	int previous_mode;
+	bool was_low_power, is_low_power;
 	int rc = 0;
 
 	if (!display || !display->panel) {
@@ -1271,6 +1273,7 @@ int dsi_display_set_power(struct drm_connector *connector,
 		return -EINVAL;
 	}
 
+	previous_mode = display->panel->power_mode;
 	switch (power_mode) {
 	case SDE_MODE_DPMS_LP1:
 		if (display->panel->power_mode == SDE_MODE_DPMS_LP2) {
@@ -1302,10 +1305,27 @@ int dsi_display_set_power(struct drm_connector *connector,
 	DSI_DEBUG("Power mode transition from %d to %d %s",
 			display->panel->power_mode, power_mode,
 			rc ? "failed" : "successful");
-	if (!rc)
-		display->panel->power_mode = power_mode;
+	if (rc)
+		return rc;
 
-	return rc;
+	display->panel->power_mode = power_mode;
+	was_low_power = previous_mode == SDE_MODE_DPMS_LP1 ||
+			previous_mode == SDE_MODE_DPMS_LP2;
+	is_low_power = power_mode == SDE_MODE_DPMS_LP1 ||
+			power_mode == SDE_MODE_DPMS_LP2;
+	if (was_low_power != is_low_power) {
+		int blank = is_low_power ? DRM_PANEL_BLANK_LP :
+				DRM_PANEL_BLANK_UNBLANK;
+		struct drm_panel_notifier notifier = {
+			.data = &blank,
+			.id = connector->base.id,
+		};
+
+		drm_panel_notifier_call_chain(&display->panel->drm_panel,
+				DRM_PANEL_EVENT_LOW_POWER, &notifier);
+	}
+
+	return 0;
 }
 
 #ifdef CONFIG_DEBUG_FS

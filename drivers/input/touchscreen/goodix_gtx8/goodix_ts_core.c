@@ -1981,14 +1981,19 @@ static void goodix_ts_resume_work(struct work_struct *work)
 {
 	struct goodix_ts_core *core_data =
 		container_of(work, struct goodix_ts_core, resume_work);
-	goodix_ts_resume(core_data);
+
+	if (atomic_read(&core_data->suspended))
+		goodix_ts_resume(core_data);
 }
 
 static void goodix_ts_suspend_work(struct work_struct *work)
 {
 	struct goodix_ts_core *core_data =
 		container_of(work, struct goodix_ts_core, suspend_work);
-	goodix_ts_suspend(core_data);
+
+	/* A low-power transition can also arrive through the blank notifier. */
+	if (!atomic_read(&core_data->suspended))
+		goodix_ts_suspend(core_data);
 }
 
 static int drm_notifier_callback(struct notifier_block *self, unsigned long event, void *data)
@@ -2000,13 +2005,15 @@ static int drm_notifier_callback(struct notifier_block *self, unsigned long even
 	switch (*blank) {
 	case DRM_PANEL_BLANK_UNBLANK:
 		ts_debug("resume: event = %lu, blank = %d", event, *blank);
-		if (DRM_PANEL_EVENT_BLANK == event)
+		if (event == DRM_PANEL_EVENT_BLANK ||
+		    event == DRM_PANEL_EVENT_LOW_POWER)
 			queue_work(core_data->ts_workqueue, &core_data->resume_work);
 		break;
 	case DRM_PANEL_BLANK_POWERDOWN:
 	case DRM_PANEL_BLANK_LP:
 		ts_debug("suspend: event = %lu, blank = %d", event, *blank);
-		if (DRM_PANEL_EARLY_EVENT_BLANK == event) {
+		if (event == DRM_PANEL_EARLY_EVENT_BLANK ||
+		    event == DRM_PANEL_EVENT_LOW_POWER) {
 			cancel_work_sync(&core_data->resume_work);
 			queue_work(core_data->ts_workqueue, &core_data->suspend_work);
 		}
