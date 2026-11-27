@@ -477,13 +477,16 @@ struct goodix_ts_core {
 #endif	
 	struct goodix_ts_esd ts_esd;
 	struct workqueue_struct *ts_workqueue;
-	struct work_struct resume_work;
-	struct work_struct suspend_work;
 	struct mutex call_back;
 #if defined(CONFIG_DRM)
 	struct notifier_block drm_notifier;
+	struct work_struct display_state_work;
+	bool display_inactive;
+	bool panel_blanked;
 #elif defined(CONFIG_FB)
 	struct notifier_block fb_notifier;
+	struct work_struct resume_work;
+	struct work_struct suspend_work;
 #elif defined(CONFIG_HAS_EARLYSUSPEND)
 	struct early_suspend early_suspend;
 #endif
